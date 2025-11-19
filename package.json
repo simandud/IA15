@@ -1,0 +1,25 @@
+{
+  "name": "ideasphere-platform",
+  "version": "1.0.0",
+  "description": "World-class knowledge-sharing platform for students to share innovative ideas and solve global problems",
+  "main": "index.js",
+  "scripts": {
+    "dev:backend": "cd backend && npm run dev",
+    "dev:frontend": "cd frontend && npm run dev",
+    "build:backend": "cd backend && npm run build",
+    "build:frontend": "cd frontend && npm run build",
+    "start:backend": "cd backend && npm start",
+    "start:frontend": "cd frontend && npm start",
+    "install:all": "npm install && cd backend && npm install && cd ../frontend && npm install"
+  },
+  "keywords": [
+    "knowledge-sharing",
+    "social-platform",
+    "innovation",
+    "students",
+    "ideas",
+    "crowdsourcing"
+  ],
+  "author": "",
+  "license": "MIT"
+}

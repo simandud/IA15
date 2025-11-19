@@ -1,0 +1,354 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  STUDENT
+  EDUCATOR
+  ORGANIZATION
+  CONSULTANT
+  ADMIN
+}
+
+enum SubscriptionTier {
+  FREE
+  PREMIUM
+  ENTERPRISE
+}
+
+enum IdeaStatus {
+  DRAFT
+  PUBLISHED
+  UNDER_REVIEW
+  FEATURED
+  ARCHIVED
+}
+
+enum IdeaCategory {
+  CLIMATE_CHANGE
+  EDUCATION
+  HEALTHCARE
+  TECHNOLOGY
+  SOCIAL_JUSTICE
+  SUSTAINABILITY
+  INNOVATION
+  BUSINESS
+  ARTS_CULTURE
+  OTHER
+}
+
+enum FundingGoalStatus {
+  ACTIVE
+  COMPLETED
+  FAILED
+  CANCELLED
+}
+
+enum ConsultingStatus {
+  PENDING
+  CONFIRMED
+  COMPLETED
+  CANCELLED
+}
+
+model User {
+  id                String            @id @default(uuid())
+  email             String            @unique
+  username          String            @unique
+  password          String
+  firstName         String
+  lastName          String
+  avatar            String?
+  bio               String?
+  university        String?
+  major             String?
+  graduationYear    Int?
+  role              UserRole          @default(STUDENT)
+  subscriptionTier  SubscriptionTier  @default(FREE)
+  isVerified        Boolean           @default(false)
+  isActive          Boolean           @default(true)
+  stripeCustomerId  String?
+
+  // Social features
+  followers         Follow[]          @relation("Following")
+  following         Follow[]          @relation("Follower")
+
+  // Content
+  ideas             Idea[]
+  comments          Comment[]
+  likes             Like[]
+
+  // Collaboration
+  teamMembers       TeamMember[]
+  contributions     Contribution[]
+
+  // Consulting
+  consultingSessions ConsultingSession[] @relation("Client")
+  providedConsultations ConsultingSession[] @relation("Consultant")
+
+  // Notifications
+  notifications     Notification[]
+
+  // Analytics
+  views             IdeaView[]
+
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+
+  @@index([email])
+  @@index([username])
+}
+
+model Follow {
+  id          String   @id @default(uuid())
+  follower    User     @relation("Follower", fields: [followerId], references: [id], onDelete: Cascade)
+  followerId  String
+  following   User     @relation("Following", fields: [followingId], references: [id], onDelete: Cascade)
+  followingId String
+  createdAt   DateTime @default(now())
+
+  @@unique([followerId, followingId])
+  @@index([followerId])
+  @@index([followingId])
+}
+
+model Idea {
+  id                String         @id @default(uuid())
+  title             String
+  description       String
+  content           String         // Rich text content
+  category          IdeaCategory
+  tags              String[]
+  status            IdeaStatus     @default(DRAFT)
+  isPremium         Boolean        @default(false)
+
+  // Media
+  coverImage        String?
+  images            String[]
+  documents         String[]
+  videoUrl          String?
+
+  // Author
+  author            User           @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  authorId          String
+
+  // Engagement
+  views             IdeaView[]
+  likes             Like[]
+  comments          Comment[]
+
+  // Collaboration
+  isOpenToCollaboration Boolean    @default(true)
+  teamMembers       TeamMember[]
+  contributions     Contribution[]
+
+  // Crowdsourcing
+  fundingGoal       FundingGoal?
+
+  // Analytics
+  viewCount         Int            @default(0)
+  likeCount         Int            @default(0)
+  commentCount      Int            @default(0)
+  shareCount        Int            @default(0)
+
+  // SEO
+  slug              String         @unique
+  metaDescription   String?
+
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
+  publishedAt       DateTime?
+
+  @@index([authorId])
+  @@index([category])
+  @@index([status])
+  @@index([createdAt])
+  @@index([slug])
+}
+
+model IdeaView {
+  id        String   @id @default(uuid())
+  idea      Idea     @relation(fields: [ideaId], references: [id], onDelete: Cascade)
+  ideaId    String
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  userId    String?
+  ipAddress String?
+  userAgent String?
+  createdAt DateTime @default(now())
+
+  @@index([ideaId])
+  @@index([userId])
+}
+
+model Like {
+  id        String   @id @default(uuid())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId    String
+  idea      Idea     @relation(fields: [ideaId], references: [id], onDelete: Cascade)
+  ideaId    String
+  createdAt DateTime @default(now())
+
+  @@unique([userId, ideaId])
+  @@index([userId])
+  @@index([ideaId])
+}
+
+model Comment {
+  id        String    @id @default(uuid())
+  content   String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId    String
+  idea      Idea      @relation(fields: [ideaId], references: [id], onDelete: Cascade)
+  ideaId    String
+  parent    Comment?  @relation("CommentReplies", fields: [parentId], references: [id], onDelete: Cascade)
+  parentId  String?
+  replies   Comment[] @relation("CommentReplies")
+
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  @@index([userId])
+  @@index([ideaId])
+  @@index([parentId])
+}
+
+model TeamMember {
+  id        String   @id @default(uuid())
+  idea      Idea     @relation(fields: [ideaId], references: [id], onDelete: Cascade)
+  ideaId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId    String
+  role      String   // e.g., "Developer", "Designer", "Researcher"
+  joinedAt  DateTime @default(now())
+
+  @@unique([ideaId, userId])
+  @@index([ideaId])
+  @@index([userId])
+}
+
+model Contribution {
+  id          String   @id @default(uuid())
+  idea        Idea     @relation(fields: [ideaId], references: [id], onDelete: Cascade)
+  ideaId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId      String
+  description String
+  type        String   // e.g., "Code", "Research", "Design", "Feedback"
+  createdAt   DateTime @default(now())
+
+  @@index([ideaId])
+  @@index([userId])
+}
+
+model FundingGoal {
+  id          String             @id @default(uuid())
+  idea        Idea               @relation(fields: [ideaId], references: [id], onDelete: Cascade)
+  ideaId      String             @unique
+  targetAmount Decimal           @db.Decimal(10, 2)
+  currentAmount Decimal          @db.Decimal(10, 2) @default(0)
+  currency    String             @default("USD")
+  deadline    DateTime?
+  status      FundingGoalStatus  @default(ACTIVE)
+  description String?
+
+  donations   Donation[]
+
+  createdAt   DateTime           @default(now())
+  updatedAt   DateTime           @updatedAt
+
+  @@index([ideaId])
+  @@index([status])
+}
+
+model Donation {
+  id              String       @id @default(uuid())
+  fundingGoal     FundingGoal  @relation(fields: [fundingGoalId], references: [id], onDelete: Cascade)
+  fundingGoalId   String
+  amount          Decimal      @db.Decimal(10, 2)
+  currency        String       @default("USD")
+  donorEmail      String
+  donorName       String?
+  message         String?
+  isAnonymous     Boolean      @default(false)
+  stripePaymentId String?
+
+  createdAt       DateTime     @default(now())
+
+  @@index([fundingGoalId])
+}
+
+model ConsultingSession {
+  id          String            @id @default(uuid())
+  client      User              @relation("Client", fields: [clientId], references: [id], onDelete: Cascade)
+  clientId    String
+  consultant  User              @relation("Consultant", fields: [consultantId], references: [id], onDelete: Cascade)
+  consultantId String
+  title       String
+  description String
+  scheduledAt DateTime
+  duration    Int               // in minutes
+  status      ConsultingStatus  @default(PENDING)
+  meetingLink String?
+  notes       String?
+  price       Decimal           @db.Decimal(10, 2)
+  currency    String            @default("USD")
+  stripePaymentId String?
+
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+
+  @@index([clientId])
+  @@index([consultantId])
+  @@index([status])
+}
+
+model Notification {
+  id        String   @id @default(uuid())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId    String
+  type      String   // e.g., "like", "comment", "follow", "donation"
+  title     String
+  message   String
+  link      String?
+  isRead    Boolean  @default(false)
+
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([isRead])
+}
+
+model Organization {
+  id          String   @id @default(uuid())
+  name        String
+  description String
+  logo        String?
+  website     String?
+  email       String   @unique
+
+  // Partnership details
+  isPremiumPartner Boolean @default(false)
+  partnerSince     DateTime?
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([email])
+}
+
+model Newsletter {
+  id        String   @id @default(uuid())
+  email     String   @unique
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  @@index([email])
+}
